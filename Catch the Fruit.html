@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Catch the Fruit</title>
+<meta name="claude:search" content="A casual arcade game where you move a basket to catch falling fruits and avoid bombs. Works with touch, mouse or arrow keys. Has score, lives, rising speed and a saved high score. Similar to Fruit Catcher or Catch the Apple games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff7e6;--card:#ffffff;--text:#2b2118;--accent:#e8590c;--sky:#bfe9ff;--ground:#7bc96f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17120d;--card:#241c14;--text:#f5ead8;--accent:#ff922b;--sky:#1d3347;--ground:#2f6b3a}}
+:root[data-theme="dark"]{--bg:#17120d;--card:#241c14;--text:#f5ead8;--accent:#ff922b;--sky:#1d3347;--ground:#2f6b3a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;user-select:none}
+.wrap{width:100%;max-width:440px;padding:8px}
+.bar{display:flex;justify-content:space-between;align-items:center;font-size:1.05rem;font-weight:700;padding:4px 6px 8px}
+canvas{width:100%;display:block;border-radius:16px;background:var(--sky);border:3px solid var(--accent)}
+.hint{text-align:center;font-size:.85rem;opacity:.75;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar"><span id="sc">Score: 0</span><span id="hs">Best: 0</span><span id="lv">❤️❤️❤️</span></div>
+  <canvas id="c" width="400" height="560"></canvas>
+  <div class="hint">Drag or move the mouse to steer the basket · Arrow keys work too</div>
+</div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const W=cv.width,H=cv.height;
+const FR=['🍎','🍊','🍌','🍉','🍇','🍓'];
+let st='start',score=0,lives=3,items=[],t=0,best=0,bx=W/2,tx=W/2,keys={};
+try{best=+localStorage.getItem('fal-best')||0}catch(e){}
+const $=id=>document.getElementById(id);
+function ui(){$('sc').textContent='Score: '+score;$('hs').textContent='Best: '+best;$('lv').textContent='❤️'.repeat(Math.max(lives,0))||'💔'}
+function reset(){score=0;lives=3;items=[];t=0;st='play';ui()}
+function spawn(){
+  const bomb=Math.random()<Math.min(.12+score/400,.3);
+  items.push({x:24+Math.random()*(W-48),y:-30,v:2+Math.random()*1.5+Math.min(score/25,4),e:bomb?'💣':FR[Math.random()*FR.length|0],bomb});
+}
+function pos(e){const r=cv.getBoundingClientRect();const p=e.touches?e.touches[0]:e;tx=(p.clientX-r.left)*W/r.width}
+cv.addEventListener('pointermove',pos);cv.addEventListener('pointerdown',e=>{pos(e);if(st!=='play')reset()});
+addEventListener('keydown',e=>{keys[e.key]=1;if(st!=='play'&&(e.key===' '||e.key==='Enter'))reset()});
+addEventListener('keyup',e=>keys[e.key]=0);
+function over(){st='over';if(score>best){best=score;try{localStorage.setItem('fal-best',best)}catch(e){}}ui()}
+function step(){
+  if(keys.ArrowLeft)tx-=7;if(keys.ArrowRight)tx+=7;
+  tx=Math.max(40,Math.min(W-40,tx));bx+=(tx-bx)*.35;
+  t++;if(t%Math.max(18,55-(score/3|0))===0)spawn();
+  for(const i of items){i.y+=i.v;
+    if(i.y>H-70&&i.y<H-30&&Math.abs(i.x-bx)<44&&!i.d){i.d=1;
+      if(i.bomb){lives--;if(lives<=0)over()}else score++;ui()}
+    else if(i.y>H&&!i.d){i.d=1;if(!i.bomb){lives--;ui();if(lives<=0)over()}}}
+  items=items.filter(i=>!i.d);
+}
+function txt(s,y,size,col){x.fillStyle=col||'#fff';x.font='700 '+size+'px system-ui,sans-serif';x.textAlign='center';x.fillText(s,W/2,y)}
+function draw(){
+  x.clearRect(0,0,W,H);
+  x.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--ground');x.fillRect(0,H-24,W,24);
+  x.font='34px serif';x.textAlign='center';x.textBaseline='middle';
+  for(const i of items)x.fillText(i.e,i.x,i.y);
+  x.fillText('🧺',bx,H-52);x.font='700 20px sans-serif';x.textBaseline='alphabetic';
+  if(st!=='play'){x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,0,W,H);
+    if(st==='start'){txt('🍎 Catch the Fruit 🍊',H/2-40,32);txt('Catch the fruit, dodge the bombs!',H/2+5,20);txt('Tap to start',H/2+50,18,'#ffd43b')}
+    else{txt('Game Over',H/2-40,38);txt('Score: '+score,H/2+5,24);txt('Tap to play again',H/2+50,18,'#ffd43b')}}
+}
+(function loop(){if(st==='play')step();draw();requestAnimationFrame(loop)})();
+ui();
+</script>
+</body>
+</html>
